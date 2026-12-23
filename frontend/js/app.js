@@ -4,10 +4,7 @@
  */
 (() => {
   const {
-    getToken,
-    setSession,
-    clearSession,
-    getStoredUser,
+    setCachedToken,
     request,
     authUrl,
     formatIDR,
@@ -19,7 +16,7 @@
   const { renderRevenueTrend, renderPeakHours, renderAbcXyzMatrix } = window.AmanmartCharts;
 
   const state = {
-    user: getStoredUser(),
+    user: null,
     route: 'dashboard',
     dashboardDays: 7,
     recFilter: { rec_type: 'all', priority: 'all', status: 'all', search: '', morning_cap: false },
@@ -528,7 +525,7 @@
       document.getElementById('dash-go-recs')?.addEventListener('click', () => navigate('recommendations'));
       document.getElementById('dash-see-all-recs')?.addEventListener('click', () => navigate('recommendations'));
       container.querySelectorAll('.open-rec-detail').forEach((btn) => {
-        btn.addEventListener('click', () => openRecommendationModal(Number(btn.dataset.id), () => renderDashboardView()));
+        btn.addEventListener('click', () => openRecommendationModal(btn.dataset.id, () => renderDashboardView()));
       });
     } catch (err) {
       container.innerHTML = `<div class="form-alert">Gagal memuat dashboard: ${escapeHtml(err.message)}</div>`;
@@ -642,11 +639,11 @@
       });
 
       container.querySelectorAll('.btn-open-rec').forEach((btn) => {
-        btn.addEventListener('click', () => openRecommendationModal(Number(btn.dataset.id), () => renderRecommendationsView()));
+        btn.addEventListener('click', () => openRecommendationModal(btn.dataset.id, () => renderRecommendationsView()));
       });
       container.querySelectorAll('.btn-quick-approve').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          const id = Number(btn.dataset.id);
+          const id = btn.dataset.id;
           try {
             await request(`/api/v1/recommendations/${id}/decide`, {
               method: 'PATCH',
@@ -661,7 +658,7 @@
       });
       container.querySelectorAll('.btn-make-promo').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          const id = Number(btn.dataset.id);
+          const id = btn.dataset.id;
           try {
             const res = await request(`/api/v1/recommendations/${id}/create-promo`, { method: 'POST' });
             toast(res.message, 'success');
@@ -959,7 +956,7 @@
 
       document.getElementById('btn-new-promo')?.addEventListener('click', openCreatePromoModal);
       container.querySelectorAll('.btn-eval-promo').forEach((btn) => {
-        btn.addEventListener('click', () => openPromoEvaluationModal(Number(btn.dataset.id)));
+        btn.addEventListener('click', () => openPromoEvaluationModal(btn.dataset.id));
       });
       container.querySelectorAll('.btn-status-promo').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -1112,7 +1109,7 @@
             const basePrice = Number(opt.dataset.price || 0);
             const disc = Number(row.querySelector('.pr-disc-in').value || 0);
             const promoPrice = Math.max(100, Math.round((basePrice * (1 - disc / 100)) / 100) * 100);
-            items.push({ product_id: Number(sel.value), promo_price: promoPrice, discount_pct: disc });
+            items.push({ product_id: sel.value, promo_price: promoPrice, discount_pct: disc });
           });
 
           try {
@@ -1534,10 +1531,10 @@
         .join('');
 
       tbody.querySelectorAll('.btn-edit-inv').forEach((b) =>
-        b.addEventListener('click', () => openInventoryModal(state.productsCache.find((x) => x.id === Number(b.dataset.id))))
+        b.addEventListener('click', () => openInventoryModal(state.productsCache.find((x) => String(x.id) === String(b.dataset.id))))
       );
       tbody.querySelectorAll('.btn-edit-prod').forEach((b) =>
-        b.addEventListener('click', () => openProductModal(state.productsCache.find((x) => x.id === Number(b.dataset.id))))
+        b.addEventListener('click', () => openProductModal(state.productsCache.find((x) => String(x.id) === String(b.dataset.id))))
       );
     }
 
@@ -1630,8 +1627,8 @@
             sku: document.getElementById('mp-sku').value.trim(),
             barcode: document.getElementById('mp-barcode').value.trim() || null,
             name: document.getElementById('mp-name').value.trim(),
-            category_id: Number(document.getElementById('mp-cat').value),
-            supplier_id: Number(document.getElementById('mp-sup').value),
+            category_id: document.getElementById('mp-cat').value,
+            supplier_id: document.getElementById('mp-sup').value,
             default_cost: Number(document.getElementById('mp-cost').value),
             default_price: Number(document.getElementById('mp-price').value),
             unit_name: document.getElementById('mp-unit').value.trim() || 'pcs',
@@ -1700,7 +1697,7 @@
 
     document.getElementById('btn-add-sup')?.addEventListener('click', () => openSupplierModal(null));
     body.querySelectorAll('.btn-edit-sup').forEach((btn) =>
-      btn.addEventListener('click', () => openSupplierModal(state.suppliersCache.find((s) => s.id === Number(btn.dataset.id))))
+      btn.addEventListener('click', () => openSupplierModal(state.suppliersCache.find((s) => String(s.id) === String(btn.dataset.id))))
     );
   }
 
@@ -1786,7 +1783,7 @@
 
     body.querySelectorAll('.btn-save-cat').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const id = Number(btn.dataset.id);
+        const id = btn.dataset.id;
         const inp = body.querySelector(`.cat-margin-in[data-id="${id}"]`);
         try {
           await request(`/api/v1/categories/${id}`, {
@@ -1997,8 +1994,7 @@
         const users = res.users || [];
         body.innerHTML = `
           <div class="toolbar">
-            <span class="text-secondary">Kelola 3 level akun MVP: <strong>Owner/Admin</strong>, <strong>Manajer Toko</strong>, dan <strong>Staff Purchasing/Data</strong>.</span>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-user">+ Tambah Pengguna</button>
+            <span class="text-secondary">Anggota tim baru cukup masuk menggunakan <strong>Akun Google</strong> mereka — akun akan muncul otomatis di daftar ini agar Owner/Admin dapat mengatur perannya.</span>
           </div>
           <section class="card" style="padding:0;overflow:hidden">
             <div class="table-wrap">
@@ -2020,7 +2016,7 @@
                       <td class="fw-700">${escapeHtml(u.full_name)}</td>
                       <td>${escapeHtml(u.email)}</td>
                       <td>
-                        <select class="usr-role-sel" data-id="${u.id}" style="width:240px">
+                        <select class="usr-role-sel" data-id="${escapeHtml(u.id)}" style="width:240px">
                           <option value="owner_admin" ${u.role_code === 'owner_admin' ? 'selected' : ''}>Owner / Admin IT</option>
                           <option value="store_manager" ${u.role_code === 'store_manager' ? 'selected' : ''}>Manajer Toko / Operasional &amp; Promo</option>
                           <option value="purchasing_staff" ${u.role_code === 'purchasing_staff' ? 'selected' : ''}>Staff Purchasing / Data</option>
@@ -2028,7 +2024,7 @@
                       </td>
                       <td><span class="badge ${u.is_active ? 'badge-success' : 'badge-danger'}">${u.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
                       <td class="text-right">
-                        <button type="button" class="btn ${u.is_active ? 'btn-danger-soft' : 'btn-soft'} btn-xs btn-toggle-user" data-id="${u.id}" data-active="${u.is_active ? 0 : 1}">
+                        <button type="button" class="btn ${u.is_active ? 'btn-danger-soft' : 'btn-soft'} btn-xs btn-toggle-user" data-id="${escapeHtml(u.id)}" data-active="${u.is_active ? 0 : 1}">
                           ${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         </button>
                       </td>
@@ -2042,11 +2038,10 @@
           </section>
         `;
 
-        document.getElementById('btn-add-user').addEventListener('click', openAddUserModal);
         body.querySelectorAll('.usr-role-sel').forEach((sel) => {
           sel.addEventListener('change', async () => {
             try {
-              await request(`/api/v1/users/${sel.dataset.id}`, {
+              await request(`/api/v1/users/${encodeURIComponent(sel.dataset.id)}`, {
                 method: 'PUT',
                 body: { role_code: sel.value },
               });
@@ -2060,7 +2055,7 @@
         body.querySelectorAll('.btn-toggle-user').forEach((btn) => {
           btn.addEventListener('click', async () => {
             try {
-              await request(`/api/v1/users/${btn.dataset.id}`, {
+              await request(`/api/v1/users/${encodeURIComponent(btn.dataset.id)}`, {
                 method: 'PUT',
                 body: { is_active: btn.dataset.active === '1' },
               });
@@ -2110,110 +2105,109 @@
     }
   }
 
-  function openAddUserModal() {
-    openModal({
-      title: 'Tambah Akun Pengguna Baru',
-      bodyHtml: `
-        <div class="form-group mb-16"><label for="nu-name">Nama Lengkap</label><input id="nu-name" type="text" placeholder="Contoh: Rina Kartika" /></div>
-        <div class="form-group mb-16"><label for="nu-email">Email</label><input id="nu-email" type="email" placeholder="rina@amanmart.id" /></div>
-        <div class="form-grid-2">
-          <div class="form-group"><label for="nu-pass">Kata Sandi (min. 6 karakter)</label><input id="nu-pass" type="password" value="amanmart123" /></div>
-          <div class="form-group">
-            <label for="nu-role">Peran RBAC</label>
-            <select id="nu-role">
-              <option value="store_manager">Manajer Toko</option>
-              <option value="purchasing_staff">Staff Purchasing / Data</option>
-              <option value="owner_admin">Owner / Admin IT</option>
-            </select>
+  function renderRealtimeNotifications(list) {
+    if (!state.user) return;
+    const uid = state.user.id;
+    const role = state.user.role_code;
+    const filtered = (list || [])
+      .filter((n) => n.targetRole === 'all' || n.targetRole === role || role === 'owner_admin')
+      .map((n) => ({
+        ...n,
+        is_read: (n.readByUids || []).includes(uid),
+      }));
+    const unread = filtered.filter((n) => !n.is_read).length;
+    const badge = document.getElementById('notif-badge');
+    if (unread > 0) {
+      badge.textContent = unread;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+    const listEl = document.getElementById('notif-list');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="empty-state" style="padding:24px">Tidak ada peringatan baru.</div>';
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map(
+        (n) => `
+        <div class="notif-item ${n.is_read ? '' : 'unread'}">
+          <div class="notif-item-top">
+            <span class="badge badge-${n.severity === 'high' ? 'high' : n.severity === 'warning' ? 'warn' : 'info'}">${escapeHtml(String(n.category || '').replace('_', ' '))}</span>
+            ${!n.is_read ? `<button class="btn btn-ghost btn-xs notif-read-btn" data-id="${escapeHtml(n.id)}">Tandai dibaca</button>` : '<span class="text-muted" style="font-size:11px">Dibaca</span>'}
           </div>
+          <div class="fw-700" style="font-size:13px">${escapeHtml(n.title)}</div>
+          <div class="text-secondary" style="font-size:12px">${escapeHtml(n.message)}</div>
         </div>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-secondary" id="nu-cancel">Batal</button>
-        <button type="button" class="btn btn-primary" id="nu-save">Simpan Pengguna</button>
-      `,
-      onMount: () => {
-        document.getElementById('nu-cancel').addEventListener('click', closeModal);
-        document.getElementById('nu-save').addEventListener('click', async () => {
-          try {
-            await request('/api/v1/users', {
-              method: 'POST',
-              body: {
-                full_name: document.getElementById('nu-name').value.trim(),
-                email: document.getElementById('nu-email').value.trim(),
-                password: document.getElementById('nu-pass').value,
-                role_code: document.getElementById('nu-role').value,
-              },
-            });
-            toast('Akun pengguna baru berhasil dibuat.', 'success');
-            closeModal();
-            renderSettingsView();
-          } catch (err) {
-            toast(err.message, 'error');
-          }
-        });
-      },
+      `
+      )
+      .join('');
+    listEl.querySelectorAll('.notif-read-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await request(`/api/v1/notifications/${encodeURIComponent(btn.dataset.id)}/read`, { method: 'PATCH' });
+      });
     });
   }
 
   // ===========================================================================
-  // GLOBAL EVENT BINDINGS & BOOTSTRAP
+  // GLOBAL EVENT BINDINGS & FIREBASE AUTH BOOTSTRAP
   // ===========================================================================
   function bindGlobalEvents() {
-    // Login submit
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
+    const fb = window.AmanmartFirebase;
+    const openBrowserLink = document.getElementById('open-browser-signin');
+    if (fb && openBrowserLink) {
+      openBrowserLink.href = fb.getStandaloneUrl();
+      if (fb.isEmbeddedPreview()) {
+        openBrowserLink.classList.remove('hidden');
+      }
+    }
+
+    // Google Sign-In popup button
+    document.getElementById('google-signin-btn').addEventListener('click', async () => {
       const errEl = document.getElementById('login-error');
-      const btn = document.getElementById('login-submit-btn');
+      const btn = document.getElementById('google-signin-btn');
       errEl.classList.add('hidden');
       btn.disabled = true;
-      btn.textContent = 'Memverifikasi...';
       try {
-        const res = await request('/api/v1/auth/login', {
-          method: 'POST',
-          body: {
-            email: document.getElementById('login-email').value.trim(),
-            password: document.getElementById('login-password').value,
-          },
-        });
-        setSession(res.access_token, res.user);
-        state.user = res.user;
-        state.route = 'dashboard';
-        showApp();
-        toast(`Selamat datang, ${res.user.full_name}`, 'success');
+        await window.AmanmartFirebase.signInWithGoogle();
       } catch (err) {
-        errEl.textContent = err.message;
+        const code = err?.code || '';
+        const popupIssue = [
+          'auth/popup-blocked',
+          'auth/popup-closed-by-user',
+          'auth/cancelled-popup-request',
+          'auth/unauthorized-domain',
+        ].includes(code);
+        if (popupIssue && openBrowserLink) {
+          openBrowserLink.href = window.AmanmartFirebase.getStandaloneUrl();
+          openBrowserLink.classList.remove('hidden');
+        }
+        errEl.textContent =
+          code === 'auth/unauthorized-domain'
+            ? 'Domain sedang dipropagasi (maks. 60 detik). Muat ulang halaman atau buka langsung di tab browser baru.'
+            : code === 'auth/popup-blocked'
+              ? 'Popup masuk diblokir browser. Izinkan popup atau klik "Buka di Browser untuk Masuk".'
+              : err?.message || 'Gagal masuk dengan Akun Google.';
         errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Masuk ke Sistem DSS';
       }
     });
 
-    // Quick-fill demo role buttons
-    document.querySelectorAll('.demo-role-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.getElementById('login-email').value = btn.dataset.email;
-        document.getElementById('login-password').value = btn.dataset.pass;
-        document.getElementById('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
-      });
-    });
-
     // Logout
-    document.getElementById('logout-btn').addEventListener('click', () => {
-      clearSession();
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await window.AmanmartFirebase?.signOutUser?.();
+      setCachedToken(null);
       state.user = null;
       showLogin();
       toast('Anda telah keluar dari sesi Amanmart DSS.');
     });
 
-    // Unauthorized handler
     window.addEventListener('amanmart:unauthorized', () => {
       state.user = null;
       showLogin();
     });
 
-    // Mobile sidebar toggles
     document.getElementById('menu-toggle-btn').addEventListener('click', () => {
       document.getElementById('sidebar').classList.add('open');
       document.getElementById('sidebar-backdrop').classList.remove('hidden');
@@ -2221,7 +2215,6 @@
     document.getElementById('sidebar-close-btn').addEventListener('click', closeMobileSidebar);
     document.getElementById('sidebar-backdrop').addEventListener('click', closeMobileSidebar);
 
-    // Notification popover
     const notifPanel = document.getElementById('notif-panel');
     document.getElementById('notif-toggle-btn').addEventListener('click', () => {
       notifPanel.classList.toggle('hidden');
@@ -2230,27 +2223,60 @@
       notifPanel.classList.add('hidden');
     });
 
-    // Modal close
     document.getElementById('modal-close-btn').addEventListener('click', closeModal);
     document.getElementById('modal-root').addEventListener('click', (e) => {
       if (e.target.id === 'modal-root') closeModal();
     });
   }
 
+  async function waitForFirebaseClient() {
+    for (let i = 0; i < 60; i++) {
+      if (window.AmanmartFirebase) return window.AmanmartFirebase;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return null;
+  }
+
   async function bootstrap() {
+    const fb = await waitForFirebaseClient();
     bindGlobalEvents();
-    if (!getToken()) {
+    if (!fb) {
       showLogin();
       return;
     }
-    try {
-      const me = await request('/api/v1/auth/me');
-      state.user = me.user;
-      showApp();
-    } catch {
-      clearSession();
-      showLogin();
-    }
+
+    fb.watchAuthAndRealtime({
+      onAuthChange: async (fbUser) => {
+        if (!fbUser) {
+          setCachedToken(null);
+          state.user = null;
+          showLogin();
+          return;
+        }
+        try {
+          const tok = await fbUser.getIdToken();
+          setCachedToken(tok);
+          const me = await request('/api/v1/auth/me');
+          state.user = me.user;
+          showApp();
+        } catch (err) {
+          const errEl = document.getElementById('login-error');
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+          showLogin();
+        }
+      },
+      onUserProfile: (profile) => {
+        if (state.user && profile.role && profile.role !== state.user.role_code) {
+          state.user.role_code = profile.role;
+          renderUserCard();
+          renderSidebarNav();
+        }
+      },
+      onNotifications: (list) => {
+        renderRealtimeNotifications(list);
+      },
+    });
   }
 
   document.addEventListener('DOMContentLoaded', bootstrap);

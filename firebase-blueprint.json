@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile (PII-Free)",
+      "description": "Public team profile and RBAC role for Amanmart DSS users",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 2048 },
+        "role": { "type": "string", "pattern": "^(owner_admin|store_manager|purchasing_staff)$" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "displayName", "role", "isActive"]
+    },
+    "UserPrivate": {
+      "title": "User Private PII",
+      "description": "Private email and account metadata accessible only to the user or admin",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email"]
+    },
+    "SystemParameter": {
+      "title": "System Parameter",
+      "description": "Global DSS analytical threshold and store setting",
+      "type": "object",
+      "properties": {
+        "paramKey": { "type": "string", "maxLength": 64 },
+        "value": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 300 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["paramKey", "value"]
+    },
+    "Category": {
+      "title": "Product Category",
+      "description": "Retail product category with target gross margin percentage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "targetMarginPct": { "type": "number" }
+      },
+      "required": ["id", "name", "targetMarginPct"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Retail supplier master with lead time and order cycle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 50 },
+        "name": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "leadTimeDays": { "type": "number" },
+        "minOrderDays": { "type": "number" }
+      },
+      "required": ["id", "code", "name", "leadTimeDays", "minOrderDays"]
+    },
+    "Product": {
+      "title": "Product & Inventory Snapshot",
+      "description": "SKU catalog item with pricing, MOQ, ABC-XYZ class, and latest stock/expiry state",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 200 },
+        "categoryId": { "type": "string", "maxLength": 64 },
+        "supplierId": { "type": "string", "maxLength": 64 },
+        "unitName": { "type": "string", "maxLength": 32 },
+        "defaultCost": { "type": "number" },
+        "defaultPrice": { "type": "number" },
+        "moq": { "type": "number" },
+        "isPerishable": { "type": "boolean" },
+        "abcClass": { "type": "string", "maxLength": 1 },
+        "xyzClass": { "type": "string", "maxLength": 1 },
+        "stockOnHand": { "type": "number" },
+        "nearestExpiryDate": { "type": "string", "maxLength": 20 },
+        "daysSinceLastSale": { "type": "number" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "sku", "name", "defaultCost", "defaultPrice", "moq", "stockOnHand", "isActive"]
+    },
+    "DailySalesSummary": {
+      "title": "Daily Sales Summary",
+      "description": "Aggregated daily sales, peak-hour buckets, per-SKU sales, and co-occurrence counts",
+      "type": "object",
+      "properties": {
+        "saleDate": { "type": "string", "maxLength": 10 },
+        "totalRevenue": { "type": "number" },
+        "totalGrossProfit": { "type": "number" },
+        "totalReceipts": { "type": "number" },
+        "totalUnits": { "type": "number" }
+      },
+      "required": ["saleDate", "totalRevenue", "totalGrossProfit", "totalReceipts"]
+    },
+    "SalesTransaction": {
+      "title": "POS Sales Transaction",
+      "description": "Uploaded POS receipt header stored for idempotent deduplication",
+      "type": "object",
+      "properties": {
+        "sourceReceiptNo": { "type": "string", "maxLength": 80 },
+        "transactionAt": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "pattern": "^(completed|void|returned)$" },
+        "netTotal": { "type": "number" }
+      },
+      "required": ["sourceReceiptNo", "transactionAt", "status", "netTotal"]
+    },
+    "Promo": {
+      "title": "Promo Experiment",
+      "description": "Promotional campaign with SKU items and margin target",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 160 },
+        "promoType": { "type": "string", "pattern": "^(discount|bundle|buy_x_get_y|clearance)$" },
+        "startDate": { "type": "string", "maxLength": 10 },
+        "endDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "pattern": "^(draft|active|completed|cancelled)$" },
+        "targetMarginPct": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "name", "promoType", "startDate", "endDate", "status"]
+    },
+    "Recommendation": {
+      "title": "DSS Recommendation",
+      "description": "Actionable recommendation generated by DSS engine with rationale and workflow status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "recDate": { "type": "string", "maxLength": 10 },
+        "recType": { "type": "string", "pattern": "^(restock|dead_stock|near_expire|bundling|hero_promo|delist_review)$" },
+        "productId": { "type": "string", "maxLength": 64 },
+        "priority": { "type": "string", "pattern": "^(high|medium|low)$" },
+        "status": { "type": "string", "pattern": "^(pending|approved|modified|rejected|executed)$" },
+        "recommendedQty": { "type": "number" },
+        "expectedImpact": { "type": "number" }
+      },
+      "required": ["id", "recDate", "recType", "productId", "priority", "status"]
+    },
+    "DecisionLog": {
+      "title": "Decision Log",
+      "description": "Immutable audit entry for manager/owner decision on a recommendation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "recommendationId": { "type": "string", "maxLength": 64 },
+        "decidedBy": { "type": "string", "maxLength": 128 },
+        "decidedByName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "pattern": "^(approved|modified|rejected|executed)$" },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "decidedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "recommendationId", "decidedBy", "action", "decidedAt"]
+    },
+    "EtlSyncLog": {
+      "title": "ETL Sync Log",
+      "description": "POS ingestion validation run log and error summary",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sourceType": { "type": "string", "pattern": "^(csv_upload|api_pull|manual)$" },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "status": { "type": "string", "pattern": "^(running|success|partial|failed)$" },
+        "rowsTotal": { "type": "number" },
+        "rowsSuccess": { "type": "number" },
+        "rowsFailed": { "type": "number" }
+      },
+      "required": ["id", "sourceType", "status"]
+    },
+    "Notification": {
+      "title": "Daily Briefing Notification",
+      "description": "Morning operational alert broadcast to active Amanmart team members",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 40 },
+        "severity": { "type": "string", "pattern": "^(high|warning|info)$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "targetRole": { "type": "string", "maxLength": 32 },
+        "isBroadcast": { "type": "boolean" },
+        "readByUids": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "category", "severity", "title", "message", "isBroadcast"]
+    },
+    "AuditLog": {
+      "title": "System Audit Log",
+      "description": "Security and configuration audit trail managed exclusively by backend",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "actionType": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "actionType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "PII-free user profile and RBAC role"
+    },
+    "/users_private/{userId}": {
+      "schema": "UserPrivate",
+      "description": "Private user email metadata (owner or admin only)"
+    },
+    "/system_parameters/{paramKey}": {
+      "schema": "SystemParameter",
+      "description": "Global DSS configuration parameters (server-managed)"
+    },
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Product categories and target margins (server-managed)"
+    },
+    "/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Supplier master data (server-managed)"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Product catalog and latest inventory snapshot (server-managed)"
+    },
+    "/daily_sales_summary/{saleDate}": {
+      "schema": "DailySalesSummary",
+      "description": "Daily sales rollups, peak hours, and co-occurrence counts (server-managed)"
+    },
+    "/sales_transactions/{receiptNo}": {
+      "schema": "SalesTransaction",
+      "description": "Uploaded POS receipts for idempotency (server-managed)"
+    },
+    "/promos/{promoId}": {
+      "schema": "Promo",
+      "description": "Promo experiments and items (server-managed)"
+    },
+    "/recommendations/{recId}": {
+      "schema": "Recommendation",
+      "description": "Generated DSS recommendations (server-managed)"
+    },
+    "/decision_logs/{logId}": {
+      "schema": "DecisionLog",
+      "description": "Manager/owner decision audit trail (server-managed)"
+    },
+    "/etl_sync_logs/{logId}": {
+      "schema": "EtlSyncLog",
+      "description": "POS ETL ingestion logs and errors (server-managed)"
+    },
+    "/notifications/{notifId}": {
+      "schema": "Notification",
+      "description": "Daily morning briefing alerts (realtime client read, server-managed)"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "System security & config audit trail (server-managed)"
+    }
+  }
+}

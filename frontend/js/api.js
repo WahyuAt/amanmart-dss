@@ -1,36 +1,28 @@
 /**
  * API Client & Formatting Utilities for Amanmart DSS Retail MVP
+ * Authenticates requests using verified Firebase ID tokens (no custom JWTs or passwords).
  */
 window.AmanmartAPI = (() => {
-  const TOKEN_KEY = 'amanmart_dss_token';
-  const USER_KEY = 'amanmart_dss_user';
+  let cachedToken = null;
 
-  function getToken() {
-    return localStorage.getItem(TOKEN_KEY);
+  function setCachedToken(tok) {
+    cachedToken = tok;
   }
 
-  function setSession(token, user) {
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-  }
-
-  function clearSession() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-  }
-
-  function getStoredUser() {
-    try {
-      const raw = localStorage.getItem(USER_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
+  async function getToken() {
+    if (window.AmanmartFirebase?.getFreshIdToken) {
+      const fresh = await window.AmanmartFirebase.getFreshIdToken(false);
+      if (fresh) {
+        cachedToken = fresh;
+        return fresh;
+      }
     }
+    return cachedToken;
   }
 
   async function request(path, options = {}) {
     const headers = new Headers(options.headers || {});
-    const token = getToken();
+    const token = await getToken();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
@@ -47,10 +39,10 @@ window.AmanmartAPI = (() => {
           : options.body,
     });
 
-    if (res.status === 401 && !path.includes('/auth/login')) {
-      clearSession();
+    if (res.status === 401) {
+      cachedToken = null;
       window.dispatchEvent(new CustomEvent('amanmart:unauthorized'));
-      throw new Error('Sesi Anda telah berakhir. Silakan login kembali.');
+      throw new Error('Sesi Google Anda telah berakhir. Silakan masuk kembali.');
     }
 
     const ct = res.headers.get('content-type') || '';
@@ -64,9 +56,8 @@ window.AmanmartAPI = (() => {
   }
 
   function authUrl(path) {
-    const token = getToken();
     const sep = path.includes('?') ? '&' : '?';
-    return token ? `${path}${sep}token=${encodeURIComponent(token)}` : path;
+    return cachedToken ? `${path}${sep}token=${encodeURIComponent(cachedToken)}` : path;
   }
 
   function formatIDR(val) {
@@ -117,10 +108,8 @@ window.AmanmartAPI = (() => {
   }
 
   return {
+    setCachedToken,
     getToken,
-    setSession,
-    clearSession,
-    getStoredUser,
     request,
     authUrl,
     formatIDR,

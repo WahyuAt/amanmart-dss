@@ -1,0 +1,187 @@
+rules_version = '2';
+
+// =============================================================================
+// Amanmart DSS Retail MVP — Firestore Security Rules
+// =============================================================================
+// Assumed Data Model:
+// - Collection users (ID: {userId} == Firebase Auth UID):
+//   fields: uid: string (required, immutable, == userId, size <= 128),
+//           displayName: string (required, size 1..120),
+//           photoURL: string (optional, empty or http(s) URL, size <= 2048),
+//           role: string (required, 'owner_admin'|'store_manager'|'purchasing_staff', immutable for non-admins),
+//           isActive: bool (required, immutable for non-admins),
+//           createdAt: string (required, immutable, size <= 40),
+//           updatedAt: string (required, size <= 40).
+// - Collection users_private (ID: {userId} == Firebase Auth UID):
+//   fields: uid: string (required, immutable, == userId, size <= 128),
+//           email: string (required, valid email, size <= 320, immutable for non-admins),
+//           createdAt: string (required, immutable, size <= 40),
+//           updatedAt: string (required, size <= 40).
+// - Collection notifications (ID: {notifId}):
+//   Server-managed morning operational alerts (isBroadcast: bool == true).
+// - Server-owned collections (system_parameters, categories, suppliers, products,
+//   daily_sales_summary, sales_transactions, promos, recommendations,
+//   decision_logs, etl_sync_logs, audit_logs):
+//   Read and written exclusively by server.js via firebase-admin after verifyIdToken + RBAC.
+//
+// Access Matrix:
+// - users/{userId}: get: owner or admin; list: admin;
+//   create: owner only with lowest role ('purchasing_staff') & isActive == true;
+//   update: owner (displayName, photoURL, updatedAt only) or admin (all mutable fields);
+//   delete: admin only.
+// - users_private/{userId}: get: owner or admin; list: admin;
+//   create: owner (email == verified token email);
+//   update: owner (updatedAt only) or admin; delete: admin only.
+// - notifications/{notifId}: get, list: authenticated users when resource.data.isBroadcast == true;
+//   create, update, delete: server only (false).
+// - All other operational & audit collections: read, write: server only (false).
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'wahyu.tarumadoya@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidIsoTimestamp(ts) {
+      return ts is string && ts.size() >= 10 && ts.size() <= 40;
+    }
+
+    function isValidRole(role) {
+      return role is string && (role == 'owner_admin' || role == 'store_manager' || role == 'purchasing_staff');
+    }
+
+    function isValidUserProfile(data) {
+      return hasRequiredFields(['uid', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'displayName', 'photoURL', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || data.photoURL == '' || isValidUrl(data.photoURL))
+        && isValidRole(data.role)
+        && data.isActive is bool
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPrivate(data) {
+      return hasRequiredFields(['uid', 'email', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    // 1. User Profiles (PII-free; realtime listened by owner via Web SDK)
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidUserProfile(request.resource.data)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'purchasing_staff'
+        && request.resource.data.isActive == true;
+      allow update: if isValidUserProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && (isAdmin() || (isOwner(userId) && areImmutableFieldsUnchanged(['role', 'isActive'])));
+      allow delete: if isAdmin();
+    }
+
+    // 2. Private User PII (Email)
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidUserPrivate(request.resource.data)
+        && request.resource.data.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isValidUserPrivate(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && (isAdmin() || (isOwner(userId) && areImmutableFieldsUnchanged(['email'])));
+      allow delete: if isAdmin();
+    }
+
+    // 3. Morning Briefing Notifications (Broadcast read via Web SDK, server-owned writes)
+    match /notifications/{notifId} {
+      allow get, list: if isAuthenticated() && resource.data.isBroadcast == true;
+      allow create, update, delete: if false;
+    }
+
+    // 4. Server-Owned Operational, Analytical & Audit Collections (Admin SDK only)
+    match /system_parameters/{paramKey} {
+      allow read, write: if false;
+    }
+    match /categories/{categoryId} {
+      allow read, write: if false;
+    }
+    match /suppliers/{supplierId} {
+      allow read, write: if false;
+    }
+    match /products/{productId} {
+      allow read, write: if false;
+    }
+    match /daily_sales_summary/{saleDate} {
+      allow read, write: if false;
+    }
+    match /sales_transactions/{receiptNo} {
+      allow read, write: if false;
+    }
+    match /promos/{promoId} {
+      allow read, write: if false;
+    }
+    match /recommendations/{recId} {
+      allow read, write: if false;
+    }
+    match /decision_logs/{logId} {
+      allow read, write: if false;
+    }
+    match /etl_sync_logs/{logId} {
+      allow read, write: if false;
+    }
+    match /audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Default deny for any undeclared path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

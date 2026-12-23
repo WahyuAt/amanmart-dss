@@ -1,0 +1,21 @@
+{
+  "name": "amanmart-dss",
+  "version": "1.0.0",
+  "description": "Amanmart DSS Retail MVP — Decision Support System Pertumbuhan Penjualan & Stok",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "build": "bun build ./src/firebase-client.js --outfile=./frontend/js/firebase-bundle.js --target=browser --format=esm --minify",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.4.0",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "firebase": "^11.9.1"
+  }
+}

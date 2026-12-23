@@ -10,7 +10,7 @@
 </head>
 <body>
   <!-- ====================================================================
-       LOGIN VIEW
+       SIGN-IN VIEW (Google Sign-In)
   ==================================================================== -->
   <main id="login-view" class="login-screen" aria-label="Halaman Masuk Amanmart DSS">
     <div class="login-card">
@@ -19,34 +19,38 @@
         <p class="login-subtitle">Decision Support System — Pertumbuhan Penjualan &amp; Stok</p>
       </div>
 
-      <form id="login-form" class="login-form" novalidate>
-        <div class="form-group">
-          <label for="login-email">Email Akun</label>
-          <input id="login-email" name="email" type="email" autocomplete="username" placeholder="nama@amanmart.id" required />
-        </div>
-        <div class="form-group">
-          <label for="login-password">Kata Sandi</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required />
-        </div>
+      <div class="login-form">
+        <p class="text-secondary text-center" style="margin:0 0 6px;font-size:13.5px">
+          Masuk menggunakan Akun Google tim Amanmart untuk mengakses dashboard KPI, persetujuan rekomendasi, evaluasi promo, dan draf PO.
+        </p>
+
         <div id="login-error" class="form-alert hidden" role="alert"></div>
-        <button id="login-submit-btn" type="submit" class="btn btn-primary btn-full">Masuk ke Sistem DSS</button>
-      </form>
+
+        <button id="google-signin-btn" type="button" class="btn btn-primary btn-full" style="padding:12px 16px;font-size:14px">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.48-1.71 4.35-5.27 4.35-3.17 0-5.76-2.62-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 4.1 14.69 3.2 12.17 3.2 7.21 3.2 3.2 7.21 3.2 12.17s4.01 8.97 8.97 8.97c5.18 0 8.61-3.64 8.61-8.77 0-.59-.06-1.04-.14-1.27z"/></svg>
+          <span>Masuk dengan Google</span>
+        </button>
+
+        <a id="open-browser-signin" class="btn btn-secondary btn-full hidden" href="#" target="_blank" rel="noopener noreferrer">
+          Buka di Browser untuk Masuk
+        </a>
+      </div>
 
       <div class="demo-accounts">
-        <div class="demo-accounts-title">Akses Cepat Prototipe (3 Peran RBAC)</div>
+        <div class="demo-accounts-title">Hak Akses 3 Peran Tim Amanmart</div>
         <div class="demo-role-grid">
-          <button type="button" class="demo-role-btn" data-email="owner@amanmart.id" data-pass="amanmart123">
+          <div class="demo-role-btn" style="cursor:default">
             <span class="demo-role-name">Owner / Admin IT</span>
-            <span class="demo-role-meta">H. Ahmad Fauzi · Akses Penuh</span>
-          </button>
-          <button type="button" class="demo-role-btn" data-email="manajer@amanmart.id" data-pass="amanmart123">
+            <span class="demo-role-meta">Akses penuh: KPI, keputusan, pengaturan global &amp; kelola peran tim</span>
+          </div>
+          <div class="demo-role-btn" style="cursor:default">
             <span class="demo-role-name">Manajer Toko</span>
-            <span class="demo-role-meta">Siti Rahmawati · Keputusan &amp; Promo</span>
-          </button>
-          <button type="button" class="demo-role-btn" data-email="purchasing@amanmart.id" data-pass="amanmart123">
+            <span class="demo-role-meta">Dashboard, persetujuan rekomendasi harian &amp; eksperimen promo</span>
+          </div>
+          <div class="demo-role-btn" style="cursor:default">
             <span class="demo-role-name">Staff Purchasing / Data</span>
-            <span class="demo-role-meta">Budi Santoso · ETL, Master &amp; PO</span>
-          </button>
+            <span class="demo-role-meta">Sinkronisasi data POS, master produk/supplier &amp; ekspor draf PO</span>
+          </div>
         </div>
       </div>
     </div>
@@ -56,10 +60,8 @@
        AUTHENTICATED APPLICATION SHELL
   ==================================================================== -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- Mobile Sidebar Overlay -->
     <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
-    <!-- Sidebar Navigation -->
     <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama">
       <div class="sidebar-header">
         <div class="sidebar-brand">
@@ -68,13 +70,11 @@
         <button id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Tutup menu">✕</button>
       </div>
 
-      <nav id="sidebar-nav" class="sidebar-nav">
-        <!-- Populated dynamically based on user role -->
-      </nav>
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
 
       <div class="sidebar-footer">
         <div class="user-card">
-          <div id="user-avatar" class="user-avatar">AF</div>
+          <div id="user-avatar" class="user-avatar">AM</div>
           <div class="user-info">
             <div id="user-name" class="user-name">-</div>
             <div id="user-role" class="user-role">-</div>
@@ -84,7 +84,6 @@
       </div>
     </aside>
 
-    <!-- Main Content Column -->
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
@@ -103,7 +102,6 @@
         </div>
       </header>
 
-      <!-- Notification Popover -->
       <section id="notif-panel" class="notif-panel hidden" aria-label="Ringkasan Notifikasi Pagi">
         <div class="notif-panel-header">
           <strong>Ringkasan Peringatan Harian</strong>
@@ -112,14 +110,10 @@
         <div id="notif-list" class="notif-list"></div>
       </section>
 
-      <!-- Active Page View Container -->
-      <main id="view-container" class="view-container">
-        <!-- Rendered dynamically per route -->
-      </main>
+      <main id="view-container" class="view-container"></main>
     </div>
   </div>
 
-  <!-- Reusable Modal Container -->
   <div id="modal-root" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-dialog" id="modal-dialog">
       <div class="modal-header">
@@ -131,9 +125,9 @@
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <script type="module" src="/js/firebase-bundle.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/charts.js"></script>
   <script src="/js/app.js"></script>
