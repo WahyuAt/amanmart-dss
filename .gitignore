@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Local runtime SQLite database (auto-generated & seeded on first run)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Environment & OS
+.env
+.env.local
+.DS_Store
+Thumbs.db
